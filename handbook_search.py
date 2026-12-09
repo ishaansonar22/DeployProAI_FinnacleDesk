@@ -67,7 +67,39 @@ def search(question: str) -> List[dict]:
     with rule_id, title, text and source (from the passage's metadata), and score: how close it is,
     from 0 to 1, which is 1 minus the cosine distance Chroma returns.
     """
-    raise NotImplementedError("Module 2: fill in search()")
+    # Embed the question (let any exceptions propagate)
+    embedding = embed_question(question)
+    
+    # Open the collection (let FileNotFoundError propagate if index missing)
+    collection = open_collection()
+    
+    # Query the collection
+    results = collection.query(query_embeddings=[embedding], n_results=TOP_K)
+    
+    # Extract results (Chroma returns nested lists)
+    ids = results['ids'][0]
+    distances = results['distances'][0]
+    metadatas = results['metadatas'][0]
+    
+    # Build passage dicts
+    passages = []
+    for rule_id, distance, metadata in zip(ids, distances, metadatas):
+        # Calculate score: 1 minus cosine distance, clamped to [0, 1]
+        score = max(0, min(1, 1 - distance))
+        
+        passage = {
+            'rule_id': metadata['rule_id'],
+            'title': metadata['title'],
+            'text': metadata['text'],
+            'source': metadata['source'],
+            'score': score
+        }
+        passages.append(passage)
+    
+    # Sort by score descending (best first)
+    passages.sort(key=lambda p: p['score'], reverse=True)
+    
+    return passages
 
 
 def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
@@ -76,4 +108,17 @@ def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
     A rule ID the search didn't find (for example a made-up FIN-099) is never in the list, so the desk
     never shows it as a source.
     """
-    raise NotImplementedError("Module 2: fill in found_rule_ids()")
+    # Extract all rule IDs from the reply
+    mentioned_ids = RULE_ID.findall(reply)
+    
+    # Build set of rule IDs from passages for fast lookup
+    passage_ids = {p['rule_id'] for p in passages}
+    
+    # Filter: keep only IDs that exist in passages (case-sensitive)
+    # Deduplicate while preserving order of first occurrence
+    result = []
+    for rule_id in mentioned_ids:
+        if rule_id in passage_ids and rule_id not in result:
+            result.append(rule_id)
+    
+    return result
