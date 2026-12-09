@@ -36,7 +36,7 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
 1. The chat page sends messages to the FastAPI server's /api/chat route, which calls handle() in handler.py, which calls call_gemini() in gemini_client.py to get responses from Gemin
-2.
+2. The found_rule_ids() function in handbook_search.py filters citations using set membership to keep only rule IDs the vector search actually returned, so when I tested "What does rule FIN-099 say?" the fabricated rule appeared in the reply but not in the citations field.
 3.
 4. The call_gemini() function retries up to 3 times with exponential backoff (waiting 1 second, then 2 seconds), and if all attempts fail it raises GeminiAPIError which the handler converts to a user-friendly apology message.
 5. Only the user's message text and a system instruction constant go to Gemini; API keys stay in .env and are never logged or sent anywhere except the authenticated API call, and the employee ID comes from the UI dropdown not from user input.
