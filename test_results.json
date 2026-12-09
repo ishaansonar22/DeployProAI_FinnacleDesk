@@ -1,0 +1,5 @@
+{
+  "returncode": 0,
+  "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nrootdir: C:\\Users\\ISHAAN SONAR\\Workspaces\\FinnacleDesk\nconfigfile: pyproject.toml\nplugins: anyio-4.16.0, langsmith-0.15.1\ncollected 7 items\n\ntests\\test_module1.py ......s                                            [100%]\n\n======================== 6 passed, 1 skipped in 4.33s =========================\n",
+  "stderr": ""
+}
