@@ -42,4 +42,4 @@ For each question, write two or three sentences in your own words, with one real
 5. Only the question, handbook passages and the asker's own made-up claims; keys stay in .env.
 6. Backoff, top-k cosine search, sets, a graph, a decision table, a state machine, HMAC.
 7. 2–3 Gemini calls per answer; tokens and seconds are shown under each reply.
-8.
+8. 7 modules, from the Gemini call to evals in CI, built with Kiro and reviewed against checklists.
