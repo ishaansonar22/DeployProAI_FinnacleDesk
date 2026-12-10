@@ -35,11 +35,11 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1. The chat page sends messages to the FastAPI server's /api/chat route, which calls handle() in handler.py, which calls call_gemini() in gemini_client.py to get responses from Gemin
-2. The found_rule_ids() function in handbook_search.py filters citations using set membership to keep only rule IDs the vector search actually returned, so when I tested "What does rule FIN-099 say?" the fabricated rule appeared in the reply but not in the citations field.
+1. A chat page sends messages through a guard to an agent that uses Gemini and tools, while code decides claims and a manager approves the rest.
+2. It cites only rule IDs the search returned, made-up IDs are removed, and 14 evals run in CI.
 3.
-4. The call_gemini() function retries up to 3 times with exponential backoff (waiting 1 second, then 2 seconds), and if all attempts fail it raises GeminiAPIError which the handler converts to a user-friendly apology message.
-5. Only the user's message text and a system instruction constant go to Gemini; API keys stay in .env and are never logged or sent anywhere except the authenticated API call, and the employee ID comes from the UI dropdown not from user input.
+4. 3 retries with exponential backoff, then an apology.
+5. Only the question, handbook passages and the asker's own made-up claims; keys stay in .env.
 6.
-7. My test query "What is FinnacleDesk?" consumed 84 tokens (44 input, 40 output) and took 1.65 seconds including network latency and authentication.
+7. 2–3 Gemini calls per answer; tokens and seconds are shown under each reply.
 8.
