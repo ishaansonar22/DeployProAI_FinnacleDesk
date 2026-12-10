@@ -37,9 +37,9 @@ For each question, write two or three sentences in your own words, with one real
 
 1. A chat page sends messages through a guard to an agent that uses Gemini and tools, while code decides claims and a manager approves the rest.
 2. It cites only rule IDs the search returned, made-up IDs are removed, and 14 evals run in CI.
-3.
+3. No access to others' claims, at most 4 AI calls, and it never approves money.
 4. 3 retries with exponential backoff, then an apology.
 5. Only the question, handbook passages and the asker's own made-up claims; keys stay in .env.
-6.
+6. Backoff, top-k cosine search, sets, a graph, a decision table, a state machine, HMAC.
 7. 2–3 Gemini calls per answer; tokens and seconds are shown under each reply.
 8.
