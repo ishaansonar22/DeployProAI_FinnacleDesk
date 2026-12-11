@@ -3,6 +3,7 @@
 claim_decision.py (given) gathers everything this function needs and calls it.
 """
 
+import re
 from datetime import date
 
 
@@ -29,99 +30,32 @@ def decide_claim(claim: dict, rules: dict, earlier_claims: list[dict], today: da
       limit known for the grade): anything not clearly fine goes to a person, never to approval.
     Each check is {"rule_id": ..., "name": ..., "checked": "<what was compared>", "passed": True/False}.
     """
-    def normalize_vendor(vendor: str) -> str:
-        """Normalize vendor name: strip, collapse spaces, lowercase."""
-        return " ".join(vendor.split()).lower()
+    def key(vendor: str, day: str) -> tuple[str, str]:
+        return re.sub(r"\s+", " ", vendor.strip()).lower(), day
 
-    def rupees(amount: float) -> str:
-        """Format rupees for display."""
-        return f"₹{amount:,.0f}" if float(amount).is_integer() else f"₹{amount:,.2f}"
-
-    # Parse expense date
-    try:
-        expense_date = date.fromisoformat(claim["expense_date"])
-    except (ValueError, KeyError, TypeError):
-        # Invalid date goes to manager_review (safe default)
-        return {
-            "decision": "manager_review",
-            "decided_by": "",
-            "checks": [
-                {"rule_id": "FIN-001", "name": "Meal limit", "checked": "unable to verify (invalid expense date)", "passed": False},
-                {"rule_id": "FIN-003", "name": "Deadline", "checked": "unable to verify (invalid expense date)", "passed": False},
-                {"rule_id": "FIN-008", "name": "Duplicate", "checked": "unable to verify (invalid expense date)", "passed": False},
-            ]
-        }
-
-    # Build duplicate-check set
-    duplicates = set()
-    for earlier in earlier_claims:
-        try:
-            earlier_vendor = normalize_vendor(earlier["vendor"])
-            earlier_date = date.fromisoformat(earlier["expense_date"])
-            duplicates.add((earlier_vendor, earlier_date))
-        except (ValueError, KeyError, TypeError):
-            # Skip invalid earlier claims
-            pass
-
-    # Initialize checks list
-    checks = []
-
-    # Check FIN-001: Meal limit (first in the list)
-    grade = claim.get("grade", "").strip()
-    meal_limits = rules["meal_limit"]
     amount = float(claim["amount"])
+    expense_date = date.fromisoformat(claim["expense_date"])
+    limit = rules["meal_limit"].get(str(claim.get("grade") or ""))
+    seen = {key(c["vendor"], c["expense_date"]) for c in earlier_claims}  # one lookup per claim
 
-    if grade in meal_limits:
-        limit = meal_limits[grade]
-        limit_ok = amount <= limit
-        checks.append({
-            "rule_id": "FIN-001",
-            "name": "Meal limit",
-            "checked": f"{rupees(amount)} against grade {grade} limit {rupees(limit)}",
-            "passed": limit_ok
-        })
-    else:
-        # No known limit for this grade
-        checks.append({
-            "rule_id": "FIN-001",
-            "name": "Meal limit",
-            "checked": f"grade '{grade}' has no known meal limit",
-            "passed": False
-        })
-        limit_ok = False
-
-    # Check FIN-003: Deadline (second in the list)
-    age_days = (today - expense_date).days
-    max_age = rules["max_age_days"]
-    deadline_ok = age_days <= max_age
-    checks.append({
-        "rule_id": "FIN-003",
-        "name": "Deadline",
-        "checked": f"{age_days} days old, deadline {max_age} days",
-        "passed": deadline_ok
-    })
-
-    # Check FIN-008: Duplicate (third in the list)
-    claim_vendor_normalized = normalize_vendor(claim["vendor"])
-    is_duplicate = (claim_vendor_normalized, expense_date) in duplicates
-    checks.append({
-        "rule_id": "FIN-008",
-        "name": "Duplicate",
-        "checked": f"vendor '{claim['vendor']}' on {expense_date}",
-        "passed": not is_duplicate
-    })
-
-    # Determine decision based on which rules failed
-    # Refusal priority: FIN-008 (duplicate) first, then FIN-003 (deadline)
-    if is_duplicate:
+    age = (today - expense_date).days
+    duplicate = key(claim["vendor"], claim["expense_date"]) in seen
+    checks = [
+        {"rule_id": "FIN-001", "name": "Meal within your grade's limit",
+         "checked": f"₹{amount:,.0f} against the grade {claim.get('grade') or 'unknown'} limit of "
+                    + (f"₹{limit:,.0f}" if limit is not None else "(none found)"),
+         "passed": limit is not None and amount <= limit},
+        {"rule_id": "FIN-003", "name": "Claimed within the deadline",
+         "checked": f"{age} days old on {today.isoformat()}; the limit is {rules['max_age_days']} days",
+         "passed": 0 <= age <= rules["max_age_days"]},
+        {"rule_id": "FIN-008", "name": "Not already claimed",
+         "checked": f"{claim['vendor']} on {claim['expense_date']}: " + ("already claimed" if duplicate else "no earlier claim"),
+         "passed": not duplicate},
+    ]
+    if duplicate:
         return {"decision": "refused", "decided_by": "FIN-008", "checks": checks}
-    
-    if not deadline_ok:
+    if not checks[1]["passed"]:
         return {"decision": "refused", "decided_by": "FIN-003", "checks": checks}
-    
-    # If all three checks passed, approve
-    if all(c["passed"] for c in checks):
+    if checks[0]["passed"]:
         return {"decision": "approved", "decided_by": "AUTO-001", "checks": checks}
-    
-    # Otherwise (e.g., over limit or unknown grade), manager review
     return {"decision": "manager_review", "decided_by": "", "checks": checks}
